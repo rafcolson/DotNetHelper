@@ -27,8 +27,9 @@ namespace WinFormsLib
 
             private void EditTextContexMenuStrip_Opening(object? sender, System.ComponentModel.CancelEventArgs e)
             {
-                if (sender is ContextMenuStrip cms && cms.SourceControl is TextBox tb)
+                if (sender is ContextMenuStrip cms && cms.SourceControl is TextBoxBase tb)
                 {
+                    _ = tb.Focus();
                     foreach (ToolStripMenuItem tsmi in cms.Items)
                     {
                         switch (tsmi.Tag)
@@ -328,8 +329,20 @@ namespace WinFormsLib
         /// <summary>Displays text in a scrollable text box.</summary>
         public class TextDialog : MessageDialog
         {
+            private readonly EditTextContextMenuStrip captionContextMenu;
+
             /// <summary>The text box used to display the caption.</summary>
             protected readonly RichTextBox CaptionTextBox;
+
+            /// <inheritdoc/>
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing)
+                {
+                    captionContextMenu.Dispose();
+                }
+                base.Dispose(disposing);
+            }
 
             /// <inheritdoc/>
             protected override void OnShown(EventArgs e)
@@ -383,11 +396,23 @@ namespace WinFormsLib
                 MainTableLayoutPanel.RowStyles[0].SizeType = SizeType.Percent;
                 MainTableLayoutPanel.RowStyles[0].Height = 100F;
 
+                captionContextMenu = new(Font, EditMenuItems.CopySelectAll);
+                foreach (ToolStripMenuItem item in captionContextMenu.Items)
+                {
+                    item.ShortcutKeyDisplayString = item.Tag switch
+                    {
+                        EditMenuItem.Copy => "Ctrl+C",
+                        EditMenuItem.SelectAll => "Ctrl+A",
+                        _ => string.Empty
+                    };
+                }
+
                 CaptionTextBox = new()
                 {
                     Name = "CaptionTextBox",
                     BackColor = SystemColors.Control,
                     BorderStyle = BorderStyle.None,
+                    ContextMenuStrip = captionContextMenu,
                     DetectUrls = false,
                     Dock = DockStyle.Fill,
                     Font = Font,

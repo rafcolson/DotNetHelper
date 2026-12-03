@@ -14,6 +14,55 @@ namespace WinFormsLib
     /// <summary>Provides Windows Forms, text search, file system, and application helpers.</summary>
     public static partial class Utils
     {
+        private static int _crashHandling;
+
+        /// <summary>Writes crash.log, optionally displays it, and terminates the application with exit code 1.</summary>
+        /// <param name="exception">The unhandled exception to log.</param>
+        /// <param name="logDirectory">The directory in which to write crash.log.</param>
+        /// <param name="logTitle">The title of the crash log dialog, or null to terminate without showing the dialog.</param>
+        public static void HandleUnhandledException(Exception exception, string logDirectory, string? logTitle = null)
+        {
+            if (Interlocked.Exchange(ref _crashHandling, 1) != 0)
+            {
+                return;
+            }
+
+            try
+            {
+                _ = Directory.CreateDirectory(logDirectory);
+                string crashLog = exception.ToString();
+                File.WriteAllText(Path.Combine(logDirectory, "crash.log"), crashLog);
+                System.Diagnostics.Debug.WriteLine(exception);
+
+                if (logTitle == null)
+                {
+                    return;
+                }
+
+                void ShowCrashDialog()
+                {
+                    using Forms.TextDialog dialog = new(crashLog, logTitle, buttons: Buttons.DialogResultFlags.Close);
+                    _ = dialog.ShowDialog();
+                }
+
+                if (Thread.CurrentThread.GetApartmentState() == ApartmentState.STA)
+                {
+                    ShowCrashDialog();
+                }
+                else
+                {
+                    Thread dialogThread = new(ShowCrashDialog);
+                    dialogThread.SetApartmentState(ApartmentState.STA);
+                    dialogThread.Start();
+                    dialogThread.Join();
+                }
+            }
+            finally
+            {
+                Environment.Exit(1);
+            }
+        }
+
         private const int DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1 = 19;
         private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
         private const int WM_CANCELMODE = 0x001F;
